@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-amd64
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-amd64
+  template:
+    metadata:
+      labels:
+        app: nginx-amd64
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
