@@ -1,6 +1,6 @@
 # EKS multi-architecture scheduling POC
 
-The optional `infra/aws/terragrunt/eks-arm-node-group` unit adds one t4g.medium ARM64 managed node to the existing AMD64 EKS cluster. It owns its own IAM role and S3 state; it does not modify the AMD64 node group.
+The optional `infra/aws/terragrunt/eks-arm-node-group` unit adds one t4g.small ARM64 managed node to the existing AMD64 EKS cluster. It owns its own IAM role and S3 state; it does not modify the AMD64 node group.
 
 **Important:** This optional unit is under the Terragrunt root, so `terragrunt run --all apply` also includes it. For the normal AMD64-only lab, exclude the ARM unit explicitly using your installed Terragrunt version's exclude flag, or operate on the baseline units individually. Do not run an unfiltered all-unit apply/destroy if you intend to exclude this POC.
 
