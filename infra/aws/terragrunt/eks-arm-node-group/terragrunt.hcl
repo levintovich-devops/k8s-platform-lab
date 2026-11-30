@@ -6,7 +6,7 @@ include "common" {
 locals {
   shared_backend_config = include.common.locals.shared_backend_config
   cluster_name          = get_env("EKS_CLUSTER_NAME", "aws-lab-eks")
-  arm_instance_type     = get_env("EKS_ARM_INSTANCE_TYPE", "t4g.medium")
+  arm_instance_type     = get_env("EKS_ARM_INSTANCE_TYPE", "t4g.small")
 }
 
 terraform {
