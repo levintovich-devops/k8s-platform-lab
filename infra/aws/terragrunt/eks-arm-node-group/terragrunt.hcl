@@ -26,6 +26,16 @@ remote_state {
 
 dependency "eks" {
   config_path = "../eks"
+
+  # The EKS state has no outputs before its first apply.
+  # Mock values allow init/plan of the full unapplied stack.
+  # Apply must use the real EKS outputs after the dependency is created.
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "plan"]
+  mock_outputs = {
+    cluster_name       = local.cluster_name
+    cluster_version    = get_env("EKS_KUBERNETES_VERSION", "1.35")
+    node_subnet_ids    = ["subnet-00000000000000001", "subnet-00000000000000002"]
+  }
 }
 
 dependencies {
