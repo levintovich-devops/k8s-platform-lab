@@ -16,7 +16,7 @@ variable "subnet_ids" {
 
 variable "instance_type" {
   type    = string
-  default = "t4g.medium"
+  default = "t4g.small"
   validation {
     condition     = contains(["t4g.small", "t4g.medium"], var.instance_type)
     error_message = "Use t4g.small or t4g.medium for the ARM64 POC."
