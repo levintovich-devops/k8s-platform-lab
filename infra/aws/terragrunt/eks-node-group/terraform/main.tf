@@ -34,6 +34,9 @@ module "eks_managed_node_group" {
   desired_size = var.node_group_size.desired_size
 
   iam_role_attach_cni_policy = true
+  iam_role_additional_policies = {
+    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  }
 
   tags = {
     Environment = "lab"

@@ -126,12 +126,16 @@ lock mechanism. Plan does not intentionally deploy resources.
 
 ## Deployment
 
-From `infra/aws/terragrunt`, after the networking prerequisites and complete
-all-components plan are approved:
+From `infra/aws/terragrunt`, after the networking prerequisites and plan for
+the non-add-on infrastructure are approved:
 
 ```bash
-terragrunt run --all apply
+terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' apply
 ```
+
+Apply the separate persistent IAM unit first. After EKS, access, and both node
+groups are ready, apply `eks-addons/` from the Bastion or another
+VPC-connected runner.
 
 ## Kubernetes access
 
@@ -154,13 +158,24 @@ The administrator permission is cluster-scoped. The EKS endpoint remains
 private and is reachable from the Bastion through a TCP/443 security-group
 reference, not a CIDR-wide ingress rule.
 
+The separate `eks-addons` unit installs the managed Pod Identity Agent and EBS
+CSI add-ons and the AWS Load Balancer Controller. Its Helm provider can reach
+the private API only when Terraform runs from the Bastion or another
+VPC-connected runner. The controller installation does not create an ALB or
+Ingress; those are created only after a user manually adds a matching
+Kubernetes resource.
+
 ## Destroy
 
 Delete workloads that provision AWS infrastructure before
 destroying the EKS cluster.
 
 ```bash
-terragrunt run --all destroy
+# First, from eks-addons/ on the private runner:
+terragrunt destroy
+
+# Then, from infra/aws/terragrunt/:
+terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' destroy
 ```
 
 Review the destroy plan.
