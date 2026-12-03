@@ -2,22 +2,33 @@
 
 This Terragrunt unit owns the Pod Identity roles and AWS Load Balancer
 Controller policy independently from the temporary EKS cluster. Its separate
-state is `eks-iam/terraform.tfstate`. It shares the existing Terragrunt
-directory layout but must be excluded from temporary `run --all` apply/destroy
-commands so those commands cannot delete the persistent IAM resources.
+state is `eks-iam/terraform.tfstate`. Its independent state keeps the IAM
+resources intact while the temporary EKS cluster is destroyed and recreated.
+Normal `run --all apply` includes this unit; normal temporary `run --all
+destroy` excludes it.
 
-Apply this unit before `infra/aws/terragrunt/eks-addons`. The two role trusts
-are scoped to the configured account and cluster name. The EBS CSI role gets
-the AWS-managed `AmazonEBSCSIDriverPolicy`; the controller role gets the
-upstream policy matching Helm chart 3.6.3.
+The normal deployment applies this unit from the Terragrunt root alongside the
+other non-add-on components. `eks-addons` depends on this unit and is applied
+later from a runner that can reach the private EKS API. The two role trusts are
+The EBS CSI Pod Identity trust accepts the EKS Pod Identity service principal
+without source conditions. The Load Balancer Controller role retains
+account-and-cluster-scoped trust. The EBS CSI role gets the AWS-managed
+`AmazonEBSCSIDriverPolicy`; the controller role gets the policy document
+matching Helm chart 3.6.3.
 
 ## Existing IAM resources
 
-Before planning, inspect the live IAM roles and policy and all Terraform states
-that might already own them. If `AmazonEKSLoadBalancerControllerRole` or
-`AWSLoadBalancerControllerIAMPolicy` already exists outside this state, import
-it into this unit before applying. Do not apply a create plan for an existing
-resource.
+The IAM roles and policy are managed resources in this unit and protected by
+`prevent_destroy`. The current state already owns the EBS CSI role and the
+imported Load Balancer Controller role and policy. Continue using this state;
+do not import them again or switch the `MANAGE_*` variables during ordinary
+deployments or cluster destroy/recreate cycles.
+
+For a one-time adoption only, inspect all Terraform states and the live IAM
+resources first. If an existing resource is not owned by any state, import it
+into this unit before applying; do not apply a create plan for an existing
+resource. Never import an object still owned by another state without first
+migrating its ownership.
 
 After `terragrunt init`, import existing resources (the default configuration
 manages them):
@@ -36,13 +47,17 @@ If the EBS CSI role already exists, import it too:
 terragrunt import 'aws_iam_role.ebs_csi_driver[0]' AmazonEKS_EBS_CSI_DriverRole
 ```
 
-Review the resulting plan carefully. Importing an existing role may update its
-trust policy to the restricted EKS Pod Identity trust required by these
-associations. For a role that must remain externally managed, set
-`MANAGE_LBC_IAM_RESOURCES=false` or `MANAGE_EBS_CSI_ROLE=false`; reuse mode
-expects the existing role trust and policy to already be correct. These
-resources have `prevent_destroy` protection. If switching an already
-imported resource to reuse mode, remove only that resource's ownership from
-this state with `terragrunt state rm` before changing the mode.
+Review an adoption plan carefully: importing a role can update its trust
+policy to the configured EKS Pod Identity trust required by these associations.
+For an externally managed role, the corresponding `MANAGE_*` variable can be
+set to `false` so this unit reads it as a data source; that is an explicit
+ownership transition, not part of the ordinary deployment or teardown flow.
+
+The Load Balancer Controller policy's description is intentionally ignored.
+AWS does not support changing an existing managed policy's description, and
+the provider otherwise plans a replacement when the imported description
+differs from the configured description. The policy document remains managed
+and can be updated in place; `prevent_destroy` continues to guard the policy
+and role resources.
 
 The IAM unit does not create an EKS cluster, add-on, Ingress, or load balancer.

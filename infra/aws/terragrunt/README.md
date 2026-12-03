@@ -9,7 +9,7 @@ add-on IAM component:
 - `eks-access`: Bastion IAM, Kubernetes, and network access to the EKS API.
 - `eks-node-group`: EKS Managed Node Group and its node IAM role.
 - `eks-arm-node-group`: ARM64 EKS Managed Node Group.
-- `eks-addons`: managed EKS add-ons and AWS Load Balancer Controller Helm release.
+- `eks-addons`: managed EKS add-ons and Pod Identity associations.
 - `eks-iam`: persistent Pod Identity roles and Load Balancer Controller policy.
 
 The permanent VPC remains owned by Terraform in `../terraform`. It publishes
@@ -31,9 +31,11 @@ and both node groups. Apply therefore creates access and worker nodes before
 the add-ons; destroy reverses this order. Bastion remains independently
 deployable and has no dependency on EKS or its node groups.
 
-`eks-iam` owns a separate persistent state. Apply it separately before
-applying `eks-addons`, and exclude it from temporary all-component apply and
-destroy commands.
+`eks-iam` owns a separate persistent state. The normal root apply includes
+this unit so the IAM roles and policy are created or reconciled with the other
+non-add-on components. `eks-addons` depends on its outputs and is applied
+separately from a private-network runner. Exclude `eks-iam` from temporary
+destroy commands so the IAM resources persist across cluster recreation.
 
 Each component has a separate S3 state:
 
@@ -46,37 +48,39 @@ Each component has a separate S3 state:
 | EKS access | `eks-access/terraform.tfstate` |
 | EKS node group | `eks-node-group/terraform.tfstate` |
 | EKS ARM node group | `eks-arm-node-group/terraform.tfstate` |
-| EKS add-ons and controller Helm release | `eks-addons/terraform.tfstate` |
+| EKS add-ons and Pod Identity associations | `eks-addons/terraform.tfstate` |
 | Persistent EKS add-on IAM | `eks-iam/terraform.tfstate` |
 
 The VPC's output values must be published to its existing state before
 planning any temporary component. See the one-time setup below.
 
-The temporary all-components commands must exclude both `eks-addons` and
-`eks-iam`. The permanent VPC Terraform directory is outside this Terragrunt
-root and is therefore excluded from every `run --all` command.
+The root apply keeps `eks-addons` as a separate phase after EKS and node-group
+creation. The temporary destroy excludes both `eks-addons` and `eks-iam`:
+destroy the add-ons unit first, then destroy the remaining temporary
+infrastructure. The permanent VPC Terraform directory is outside this
+Terragrunt root and is therefore excluded from every `run --all` command.
 
 ## Lifecycle
 
 Run from this directory after configuring AWS credentials and verifying the
-existing VPC. The `eks-addons` Helm provider requires a runner inside the VPC
-because the EKS Kubernetes API endpoint is private-only. Apply the persistent
-IAM unit first. Then plan and apply the temporary infrastructure except
-`eks-addons` and `eks-iam` from the AWS administration environment:
+existing VPC. Apply the persistent IAM unit as part of the filtered root
+operation below; this operation excludes only `eks-addons` and runs from the
+AWS administration environment:
 
 ```bash
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' plan
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' apply
+terragrunt run --all --filter '!./eks-addons' plan
+terragrunt run --all --filter '!./eks-addons' apply
 ```
 
-After the EKS cluster and both node groups are ready, run `terragrunt plan`
-and `terragrunt apply` from `eks-addons/` on the Bastion or another
-VPC-connected runner with Terraform, Terragrunt, and shared-state access.
-Destroy the add-ons from that private runner first; only then destroy the
-remaining temporary infrastructure:
+After EKS and both node groups are ready, run `terragrunt plan` and
+`terragrunt apply` from `eks-addons/` in the AWS administration environment.
+Install the AWS Load Balancer Controller manually with Helm from the Bastion
+as described in `eks-addons/README.md`. Before destroying the cluster, uninstall
+the controller from the Bastion and destroy the `eks-addons` Terraform unit;
+only then destroy the remaining temporary infrastructure:
 
 ```bash
-# On the private runner, from eks-addons/
+# From eks-addons/ in the AWS administration environment
 terragrunt destroy
 
 # From infra/aws/terragrunt/
@@ -108,10 +112,10 @@ The new node-group unit reads the EKS state outputs, and `eks-access` reads the
 EKS and Bastion outputs. Those upstream states must therefore contain their
 outputs before planning dependent units.
 
-The apply and destroy commands operate only on temporary units in this root.
-The persistent IAM unit is deliberately excluded, while `eks-addons` is
-filtered into its private-network deployment phase. To operate Bastion by
-itself, run Terragrunt from `bastion/`.
+The apply command includes the persistent IAM unit, while `eks-addons` is
+filtered into its private-network deployment phase. The destroy command
+excludes both persistent IAM and the separately destroyed add-ons. To operate
+Bastion by itself, run Terragrunt from `bastion/`.
 
 The private EKS API is not reachable from the public internet. Confirm that
 your administration path and required private-subnet egress are working before

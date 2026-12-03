@@ -130,12 +130,12 @@ From `infra/aws/terragrunt`, after the networking prerequisites and plan for
 the non-add-on infrastructure are approved:
 
 ```bash
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' apply
+terragrunt run --all --filter '!./eks-addons' apply
 ```
 
-Apply the separate persistent IAM unit first. After EKS, access, and both node
-groups are ready, apply `eks-addons/` from the Bastion or another
-VPC-connected runner.
+This includes the persistent IAM unit. After EKS, access, and both node groups
+are ready, apply `eks-addons/` from the AWS administration environment, then
+install AWS Load Balancer Controller manually with Helm from the Bastion.
 
 ## Kubernetes access
 
@@ -159,11 +159,10 @@ private and is reachable from the Bastion through a TCP/443 security-group
 reference, not a CIDR-wide ingress rule.
 
 The separate `eks-addons` unit installs the managed Pod Identity Agent and EBS
-CSI add-ons and the AWS Load Balancer Controller. Its Helm provider can reach
-the private API only when Terraform runs from the Bastion or another
-VPC-connected runner. The controller installation does not create an ALB or
-Ingress; those are created only after a user manually adds a matching
-Kubernetes resource.
+CSI add-ons and creates Pod Identity associations for those add-ons and AWS
+Load Balancer Controller. Install the controller manually with Helm from the
+Bastion. The controller installation does not create an ALB or Ingress; those
+are created only after a user manually adds a matching Kubernetes resource.
 
 ## Destroy
 
@@ -171,7 +170,8 @@ Delete workloads that provision AWS infrastructure before
 destroying the EKS cluster.
 
 ```bash
-# First, from eks-addons/ on the private runner:
+# First, uninstall the manually managed controller from the Bastion.
+# Then, from eks-addons/ in the AWS administration environment:
 terragrunt destroy
 
 # Then, from infra/aws/terragrunt/:

@@ -1,15 +1,19 @@
-# EKS managed add-ons and Load Balancer Controller
+# EKS managed add-ons and Pod Identity associations
 
 This temporary Terragrunt unit reuses the existing EKS cluster, VPC, and node
 groups. It manages the EKS Pod Identity Agent and EBS CSI Driver as EKS managed
-add-ons, creates their Pod Identity associations, and installs AWS Load
-Balancer Controller from the pinned `aws-load-balancer-controller` chart
-version `3.6.3`.
+add-ons and creates their Pod Identity associations. It also creates the AWS
+Load Balancer Controller Pod Identity association; the controller itself is
+installed manually with Helm from the Bastion.
 
 The IAM roles and controller policy are owned separately by
-`infra/aws/terragrunt/eks-iam`. Apply that persistent IAM unit first. It has a
-separate state and must be excluded from temporary all-component
-apply/destroy commands.
+`infra/aws/terragrunt/eks-iam`. The non-add-on root apply includes that unit,
+and this unit consumes its outputs through a Terragrunt dependency. The IAM
+state is persistent and must be excluded from temporary destroy commands.
+The controller Helm release is no longer managed by Terraform. A `removed`
+block drops any prior Terraform state ownership without uninstalling the
+release, so the existing Helm installation remains available for manual
+management.
 
 ## Preflight existing resources
 
@@ -20,7 +24,6 @@ Terraform state:
 - `eks-pod-identity-agent` and `aws-ebs-csi-driver` EKS add-ons
 - Pod Identity associations for `kube-system/ebs-csi-controller-sa` and
   `kube-system/aws-load-balancer-controller`
-- Any existing `aws-load-balancer-controller` Helm release
 
 If any are already present but unmanaged by this unit, import them before
 planning to avoid duplicate creation. EKS add-on import IDs are
@@ -37,8 +40,6 @@ terragrunt import aws_eks_pod_identity_association.ebs_csi_driver \
   '<cluster-name>,<ebs-association-id>'
 terragrunt import aws_eks_pod_identity_association.load_balancer_controller \
   '<cluster-name>,<controller-association-id>'
-terragrunt import helm_release.load_balancer_controller \
-  'kube-system/aws-load-balancer-controller'
 ```
 
 Do not import a resource still owned by another Terraform state until its old
@@ -46,33 +47,46 @@ state ownership has been migrated. Review the import and plan output for
 existing configuration changes, especially managed add-on conflicts. The
 add-on resources preserve settings on updates.
 
-## Private API access and order
+## Deployment order
 
-The EKS endpoint is private-only. The Helm provider uses the existing EKS
-endpoint and CA outputs and authenticates with `aws eks get-token`; it does not
-enable public endpoint access or create a tunnel. Run this unit from the
-existing Bastion or another runner inside the VPC that can reach the private
-API on TCP/443 and has AWS credentials, Terraform/Terragrunt, and access to
-the shared state bucket. The Bastion receives scoped EKS add-on, Pod Identity,
-and state-bucket permissions from `eks-access`.
+The Terraform resources in this unit use the AWS API and do not require access
+to the private Kubernetes endpoint. Apply in this order:
 
-Apply in this order:
+1. From the AWS administration environment, apply the non-add-on components
+   from `infra/aws/terragrunt` with
+   `terragrunt run --all --filter '!./eks-addons' apply`. This includes the
+   persistent IAM unit.
+2. After EKS, access, and both node groups are ready, apply this unit from the
+   AWS administration environment.
+3. From the Bastion, install AWS Load Balancer Controller with Helm. The
+   existing Pod Identity association refers to the chart's service account:
 
-1. Apply `infra/aws/terragrunt/eks-iam` separately.
-2. From the AWS administration environment, apply the temporary infrastructure
-   except both persistent IAM and this unit with
-   `terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' apply`
-   from `infra/aws/terragrunt`.
-3. After EKS, access, and both node groups are ready, apply this unit from the
-   Bastion or another private runner.
+   ```bash
+   helm repo add eks https://aws.github.io/eks-charts
+   helm repo update
+   helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-controller \
+     --namespace kube-system \
+     --version 3.6.3 \
+     --set clusterName=<cluster-name> \
+     --set region=<aws-region> \
+     --set vpcId=<vpc-id> \
+     --set serviceAccount.create=true \
+     --set serviceAccount.name=aws-load-balancer-controller
+   ```
 
-Destroy this unit from the private runner before running
+Replace the example placeholders with the configured EKS cluster name, AWS
+region, and existing VPC ID. The chart creates the service account named in
+the Pod Identity association.
+
+Before destroying the EKS cluster, uninstall the manually managed controller
+from the Bastion, then destroy this Terraform unit before running
 `terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' destroy`
 from the temporary root. The persistent IAM unit is not part of that command.
 
-The Helm release installs only the controller. No ALB, Ingress, Service, demo
-application, DNS record, or hosted zone is created. An ALB is provisioned only
-after a user manually creates an Ingress for the controller to reconcile.
+The manually installed Helm release installs only the controller. No ALB,
+Ingress, Service, demo application, DNS record, or hosted zone is created. An
+ALB is provisioned only after a user manually creates an Ingress for the
+controller to reconcile.
 
 No AMD64/ARM64 node-group taints, workload tolerations, or affinity settings
 are changed by this unit.

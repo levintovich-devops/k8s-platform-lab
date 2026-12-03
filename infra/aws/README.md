@@ -190,21 +190,23 @@ terraform apply
 terraform output
 ```
 
-Do not apply if the plan proposes any resource action. Once the VPC outputs are present in the existing state, apply the persistent
-add-on IAM unit separately. From `terragrunt/`, review and apply the remaining
-temporary infrastructure from the AWS administration environment:
+Do not apply if the plan proposes any resource action. Once the VPC outputs are present in the existing state, from `terragrunt/`
+review and apply the non-add-on infrastructure from the AWS administration
+environment. This includes the persistent add-on IAM unit:
 
 ```bash
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' plan
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' apply
+terragrunt run --all --filter '!./eks-addons' plan
+terragrunt run --all --filter '!./eks-addons' apply
 ```
 
-After EKS and both node groups are ready, operate `eks-addons` from the Bastion
-or another VPC-connected runner. Destroy that unit first from the private
-runner, then destroy the other temporary infrastructure:
+After EKS and both node groups are ready, operate `eks-addons` from the AWS
+administration environment. Install the AWS Load Balancer Controller manually
+with Helm from the Bastion. Before cluster destruction, uninstall that
+controller from the Bastion, destroy the `eks-addons` unit, then destroy the
+other temporary infrastructure:
 
 ```bash
-# On the private runner, from eks-addons/
+# From eks-addons/ in the AWS administration environment
 terragrunt destroy
 
 # From terragrunt/

@@ -2,7 +2,21 @@ data "aws_caller_identity" "current" {}
 
 data "aws_partition" "current" {}
 
-data "aws_iam_policy_document" "pod_identity_trust" {
+data "aws_iam_policy_document" "ebs_csi_pod_identity_trust" {
+  statement {
+    actions = [
+      "sts:AssumeRole",
+      "sts:TagSession",
+    ]
+
+    principals {
+      type        = "Service"
+      identifiers = ["pods.eks.amazonaws.com"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "lbc_pod_identity_trust" {
   statement {
     actions = [
       "sts:AssumeRole",
@@ -57,7 +71,7 @@ resource "aws_iam_role" "ebs_csi_driver" {
   count = var.manage_ebs_csi_role ? 1 : 0
 
   name               = local.ebs_csi_role_name
-  assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
+  assume_role_policy = data.aws_iam_policy_document.ebs_csi_pod_identity_trust.json
 
   tags = {
     ManagedBy = "Terraform"
@@ -77,13 +91,18 @@ data "aws_iam_role" "ebs_csi_driver" {
 resource "aws_iam_role_policy_attachment" "ebs_csi_driver" {
   role       = local.ebs_csi_role_name
   policy_arn = local.ebs_csi_policy_arn
+
+  depends_on = [
+    aws_iam_role.ebs_csi_driver,
+    data.aws_iam_role.ebs_csi_driver,
+  ]
 }
 
 resource "aws_iam_role" "load_balancer_controller" {
   count = var.manage_lbc_iam_resources ? 1 : 0
 
   name               = local.lbc_role_name
-  assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
+  assume_role_policy = data.aws_iam_policy_document.lbc_pod_identity_trust.json
 
   tags = {
     ManagedBy = "Terraform"
@@ -114,6 +133,7 @@ resource "aws_iam_policy" "load_balancer_controller" {
 
   lifecycle {
     prevent_destroy = true
+    ignore_changes  = [description]
   }
 }
 
@@ -125,4 +145,9 @@ data "aws_iam_policy" "load_balancer_controller" {
 resource "aws_iam_role_policy_attachment" "load_balancer_controller" {
   role       = local.lbc_role_name
   policy_arn = local.lbc_policy_arn
+
+  depends_on = [
+    aws_iam_role.load_balancer_controller,
+    data.aws_iam_role.load_balancer_controller,
+  ]
 }

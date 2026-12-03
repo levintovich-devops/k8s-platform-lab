@@ -9,13 +9,13 @@ variable "cluster_name" {
 }
 
 variable "manage_ebs_csi_role" {
-  description = "Manage the EBS CSI role in this state; import an existing role first."
+  description = "Manage the EBS CSI role in this state; set false only when the role is externally managed."
   type        = bool
   default     = true
 }
 
 variable "manage_lbc_iam_resources" {
-  description = "Manage the load balancer controller role and policy in this state; import existing resources first."
+  description = "Manage the load balancer controller role and policy in this state; set false only when they are externally managed."
   type        = bool
   default     = true
 }

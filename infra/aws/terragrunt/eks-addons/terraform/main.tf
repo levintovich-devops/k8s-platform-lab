@@ -1,10 +1,8 @@
-data "terraform_remote_state" "eks" {
-  backend = "s3"
+removed {
+  from = helm_release.load_balancer_controller
 
-  config = {
-    bucket = var.state_bucket
-    key    = var.eks_state_key
-    region = var.aws_region
+  lifecycle {
+    destroy = false
   }
 }
 
@@ -40,34 +38,4 @@ resource "aws_eks_pod_identity_association" "load_balancer_controller" {
   role_arn        = var.lbc_role_arn
 
   depends_on = [aws_eks_addon.pod_identity_agent]
-}
-
-resource "helm_release" "load_balancer_controller" {
-  name       = "aws-load-balancer-controller"
-  repository = "https://aws.github.io/eks-charts"
-  chart      = "aws-load-balancer-controller"
-  version    = var.lbc_chart_version
-  namespace  = "kube-system"
-
-  atomic          = true
-  cleanup_on_fail = true
-  timeout         = 600
-  wait            = true
-
-  values = [
-    yamlencode({
-      clusterName = data.terraform_remote_state.eks.outputs.cluster_name
-      region      = var.aws_region
-      vpcId       = data.terraform_remote_state.eks.outputs.vpc_id
-      serviceAccount = {
-        create = true
-        name   = "aws-load-balancer-controller"
-      }
-    })
-  ]
-
-  depends_on = [
-    aws_eks_addon.pod_identity_agent,
-    aws_eks_pod_identity_association.load_balancer_controller,
-  ]
 }

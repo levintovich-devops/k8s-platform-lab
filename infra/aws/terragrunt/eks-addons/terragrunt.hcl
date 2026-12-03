@@ -36,11 +36,8 @@ dependencies {
 }
 
 inputs = {
-  aws_region        = local.shared_backend_config.region
-  state_bucket      = local.shared_backend_config.bucket
-  eks_state_key     = "eks/terraform.tfstate"
-  cluster_name      = dependency.eks.outputs.cluster_name
-  ebs_csi_role_arn  = dependency.iam.outputs.ebs_csi_role_arn
-  lbc_role_arn      = dependency.iam.outputs.load_balancer_controller_role_arn
-  lbc_chart_version = "3.6.3"
+  aws_region       = local.shared_backend_config.region
+  cluster_name     = dependency.eks.outputs.cluster_name
+  ebs_csi_role_arn = dependency.iam.outputs.ebs_csi_role_arn
+  lbc_role_arn     = dependency.iam.outputs.load_balancer_controller_role_arn
 }
