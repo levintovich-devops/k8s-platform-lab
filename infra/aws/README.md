@@ -201,9 +201,11 @@ terragrunt run --all --filter '!./eks-addons' apply
 
 After EKS and both node groups are ready, operate `eks-addons` from the AWS
 administration environment. Install the AWS Load Balancer Controller manually
-with Helm from the Bastion. Before cluster destruction, uninstall that
-controller from the Bastion, destroy the `eks-addons` unit, then destroy the
-other temporary infrastructure:
+with Helm from the Bastion. Before cluster destruction, delete the demo Ingress from Bastion and wait for
+the AWS ALB to disappear. Helm uninstall is optional after ALB cleanup.
+Destroy the `eks-addons` unit, then destroy the other temporary infrastructure.
+For the exact Helm chart version, installation command, NGINX/Ingress workflow,
+and troubleshooting, see [`terragrunt/eks-addons/README.md`](./terragrunt/eks-addons/README.md):
 
 ```bash
 # From eks-addons/ in the AWS administration environment
