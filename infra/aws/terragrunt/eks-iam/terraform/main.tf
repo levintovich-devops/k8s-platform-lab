@@ -27,20 +27,6 @@ data "aws_iam_policy_document" "lbc_pod_identity_trust" {
       type        = "Service"
       identifiers = ["pods.eks.amazonaws.com"]
     }
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceAccount"
-      values   = [data.aws_caller_identity.current.account_id]
-    }
-
-    condition {
-      test     = "ArnLike"
-      variable = "aws:SourceArn"
-      values = [
-        "arn:${data.aws_partition.current.partition}:eks:${var.aws_region}:${data.aws_caller_identity.current.account_id}:podidentityassociation/${var.cluster_name}/*"
-      ]
-    }
   }
 }
 
