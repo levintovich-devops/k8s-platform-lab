@@ -12,3 +12,8 @@ output "load_balancer_controller_policy_arn" {
   description = "IAM policy ARN attached to AWS Load Balancer Controller."
   value       = local.lbc_policy_arn
 }
+
+output "external_secrets_role_arn" {
+  description = "IAM role ARN associated with External Secrets Operator."
+  value       = local.external_secrets_role_arn
+}

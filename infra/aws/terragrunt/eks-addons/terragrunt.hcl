@@ -36,8 +36,9 @@ dependencies {
 }
 
 inputs = {
-  aws_region       = local.shared_backend_config.region
-  cluster_name     = dependency.eks.outputs.cluster_name
-  ebs_csi_role_arn = dependency.iam.outputs.ebs_csi_role_arn
-  lbc_role_arn     = dependency.iam.outputs.load_balancer_controller_role_arn
+  aws_region                = local.shared_backend_config.region
+  cluster_name              = dependency.eks.outputs.cluster_name
+  ebs_csi_role_arn          = dependency.iam.outputs.ebs_csi_role_arn
+  lbc_role_arn              = dependency.iam.outputs.load_balancer_controller_role_arn
+  external_secrets_role_arn = dependency.iam.outputs.external_secrets_role_arn
 }

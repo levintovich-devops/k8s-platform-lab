@@ -1,20 +1,18 @@
 # Persistent EKS add-on IAM
 
 This Terragrunt unit owns the Pod Identity roles and AWS Load Balancer
-Controller policy independently from the temporary EKS cluster. Its separate
-state is `eks-iam/terraform.tfstate`. Its independent state keeps the IAM
-resources intact while the temporary EKS cluster is destroyed and recreated.
-Normal `run --all apply` includes this unit; normal temporary `run --all
-destroy` excludes it.
+Controller and External Secrets Operator policies independently from the
+temporary EKS cluster. Its separate state is `eks-iam/terraform.tfstate`. Its
+independent state keeps the IAM resources intact while the temporary EKS
+cluster is destroyed and recreated. Normal `run --all apply` includes this
+unit; normal temporary `run --all destroy` excludes it.
 
 The normal deployment applies this unit from the Terragrunt root alongside the
 other non-add-on components. `eks-addons` depends on this unit and is applied
-later from a runner that can reach the private EKS API. The two role trusts are
-The EBS CSI Pod Identity trust accepts the EKS Pod Identity service principal
-without source conditions. The Load Balancer Controller role retains
-account-and-cluster-scoped trust. The EBS CSI role gets the AWS-managed
-`AmazonEBSCSIDriverPolicy`; the controller role gets the policy document
-matching Helm chart 3.6.3.
+later from a runner that can reach the private EKS API. The EBS CSI, Load
+Balancer Controller, and External Secrets Operator roles use EKS Pod Identity.
+The EBS CSI role gets the AWS-managed `AmazonEBSCSIDriverPolicy`; the
+controller role gets the policy document matching Helm chart 3.6.3.
 
 ## Existing IAM resources
 
@@ -47,6 +45,15 @@ If the EBS CSI role already exists, import it too:
 terragrunt import 'aws_iam_role.ebs_csi_driver[0]' AmazonEKS_EBS_CSI_DriverRole
 ```
 
+If the External Secrets Operator role or policy already exists outside this
+state, import it before applying:
+
+```bash
+terragrunt import 'aws_iam_role.external_secrets[0]' AmazonEKSExternalSecretsRole
+terragrunt import 'aws_iam_policy.external_secrets[0]' \
+  'arn:aws:iam::<account-id>:policy/ExternalSecretsManagerReadOnlyPolicy'
+```
+
 Review an adoption plan carefully: importing a role can update its trust
 policy to the configured EKS Pod Identity trust required by these associations.
 For an externally managed role, the corresponding `MANAGE_*` variable can be
@@ -60,4 +67,15 @@ differs from the configured description. The policy document remains managed
 and can be updated in place; `prevent_destroy` continues to guard the policy
 and role resources.
 
-The IAM unit does not create an EKS cluster, add-on, Ingress, or load balancer.
+The External Secrets Operator role trusts the EKS Pod Identity service
+principal. Its managed policy allows `secretsmanager:GetSecretValue` and
+`secretsmanager:DescribeSecret` only for secrets whose names start with
+`aws-lab-eks/` in the configured AWS account and region. It does not grant
+discovery through `ListSecrets` or decrypt customer-managed KMS keys. The role
+and policy are protected by
+`prevent_destroy` and can be read as data sources by setting
+`MANAGE_EXTERNAL_SECRETS_IAM_RESOURCES=false` only when they are externally
+managed.
+
+The IAM unit does not create an EKS cluster, add-on, Helm release, Ingress, or
+load balancer.

@@ -19,3 +19,9 @@ variable "manage_lbc_iam_resources" {
   type        = bool
   default     = true
 }
+
+variable "manage_external_secrets_iam_resources" {
+  description = "Manage the External Secrets Operator role and policy in this state; set false only when they are externally managed."
+  type        = bool
+  default     = true
+}

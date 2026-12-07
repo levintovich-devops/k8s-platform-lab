@@ -17,3 +17,8 @@ variable "lbc_role_arn" {
   description = "Pod Identity role ARN for AWS Load Balancer Controller."
   type        = string
 }
+
+variable "external_secrets_role_arn" {
+  description = "Pod Identity role ARN for External Secrets Operator."
+  type        = string
+}

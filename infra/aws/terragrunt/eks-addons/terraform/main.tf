@@ -39,3 +39,12 @@ resource "aws_eks_pod_identity_association" "load_balancer_controller" {
 
   depends_on = [aws_eks_addon.pod_identity_agent]
 }
+
+resource "aws_eks_pod_identity_association" "external_secrets" {
+  cluster_name    = var.cluster_name
+  namespace       = "external-secrets"
+  service_account = "external-secrets"
+  role_arn        = var.external_secrets_role_arn
+
+  depends_on = [aws_eks_addon.pod_identity_agent]
+}

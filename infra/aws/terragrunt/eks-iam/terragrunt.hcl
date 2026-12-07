@@ -24,8 +24,9 @@ remote_state {
 }
 
 inputs = {
-  aws_region               = local.shared_backend_config.region
-  cluster_name             = local.cluster_name
-  manage_ebs_csi_role      = get_env("MANAGE_EBS_CSI_ROLE", "true") == "true"
-  manage_lbc_iam_resources = get_env("MANAGE_LBC_IAM_RESOURCES", "true") == "true"
+  aws_region                           = local.shared_backend_config.region
+  cluster_name                         = local.cluster_name
+  manage_ebs_csi_role                  = get_env("MANAGE_EBS_CSI_ROLE", "true") == "true"
+  manage_lbc_iam_resources             = get_env("MANAGE_LBC_IAM_RESOURCES", "true") == "true"
+  manage_external_secrets_iam_resources = get_env("MANAGE_EXTERNAL_SECRETS_IAM_RESOURCES", "true") == "true"
 }

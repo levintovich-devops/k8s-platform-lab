@@ -3,10 +3,11 @@
 This temporary Terragrunt unit reuses the existing EKS cluster, VPC, and node
 groups. It manages the EKS Pod Identity Agent and EBS CSI Driver as EKS managed
 add-ons and creates their Pod Identity associations. It also creates the AWS
-Load Balancer Controller Pod Identity association; the controller itself is
-installed manually with Helm from the Bastion.
+Load Balancer Controller and External Secrets Operator Pod Identity
+associations; both controllers are installed manually with Helm from the
+Bastion.
 
-The IAM roles and controller policy are owned separately by
+The IAM roles and policies are owned separately by
 `infra/aws/terragrunt/eks-iam`. The non-add-on root apply includes that unit,
 and this unit consumes its outputs through a Terragrunt dependency. The IAM
 state is persistent and must be excluded from temporary destroy commands.
@@ -22,8 +23,9 @@ Check whether these resources already exist or are managed by another
 Terraform state:
 
 - `eks-pod-identity-agent` and `aws-ebs-csi-driver` EKS add-ons
-- Pod Identity associations for `kube-system/ebs-csi-controller-sa` and
-  `kube-system/aws-load-balancer-controller`
+- Pod Identity associations for `kube-system/ebs-csi-controller-sa`,
+  `kube-system/aws-load-balancer-controller`, and
+  `external-secrets/external-secrets`
 
 If any are already present but unmanaged by this unit, import them before
 planning to avoid duplicate creation. EKS add-on import IDs are
@@ -40,6 +42,8 @@ terragrunt import aws_eks_pod_identity_association.ebs_csi_driver \
   '<cluster-name>,<ebs-association-id>'
 terragrunt import aws_eks_pod_identity_association.load_balancer_controller \
   '<cluster-name>,<controller-association-id>'
+terragrunt import aws_eks_pod_identity_association.external_secrets \
+  '<cluster-name>,<external-secrets-association-id>'
 ```
 
 Do not import a resource still owned by another Terraform state until its old
@@ -62,7 +66,7 @@ aws sso login --profile devops-admin --use-device-code --no-browser
 terragrunt run --all --filter '!./eks-addons' apply
 ```
 
-This includes `eks-iam`, whose IAM roles/policy intentionally persist across
+This includes `eks-iam`, whose IAM roles and policies intentionally persist across
 cluster recreations. Wait until the EKS cluster and both node groups are ready.
 Then apply the AWS-managed add-ons and Pod Identity associations:
 
@@ -72,9 +76,10 @@ terragrunt apply
 ```
 
 The add-ons are `eks-pod-identity-agent` and `aws-ebs-csi-driver`.
-Terraform also configures the Pod Identity association for
-`kube-system/aws-load-balancer-controller`. **Terraform does not install
-the Helm controller or any application Ingress.**
+Terraform also configures Pod Identity associations for
+`kube-system/aws-load-balancer-controller` and
+`external-secrets/external-secrets`. **Terraform does not install either
+Helm controller or any application resources.**
 
 ### 2. Install AWS Load Balancer Controller (Bastion)
 
@@ -108,7 +113,71 @@ The `eks-iam` Terraform roles must trust `pods.eks.amazonaws.com` with
 policies: this lab previously failed with `AccessDeniedException` when those
 conditions were present.
 
-### 3. Deploy the NGINX demo and Ingress (Bastion)
+### 3. Install External Secrets Operator (Bastion)
+
+The ESO chart is installed directly with Helm, not through Terraform or the
+Helm provider. The pinned **Helm chart version** is `2.15.0`. The configured
+service account matches the Terraform Pod Identity association:
+
+```bash
+helm repo add external-secrets https://charts.external-secrets.io
+helm repo update
+helm upgrade --install external-secrets external-secrets/external-secrets \
+  --namespace external-secrets \
+  --create-namespace \
+  --version 2.15.0 \
+  --set installCRDs=true \
+  --set serviceAccount.create=true \
+  --set serviceAccount.name=external-secrets
+```
+
+Verify the controller, service account, and installed CRDs:
+
+```bash
+kubectl get deployments,pods,serviceaccounts -n external-secrets
+kubectl get crds | grep external-secrets.io
+```
+
+The IAM policy grants `secretsmanager:GetSecretValue` and
+`secretsmanager:DescribeSecret` only for secrets whose names start with
+`aws-lab-eks/` in this account and region. Use that name prefix for
+`ExternalSecret` references; the policy does not grant secret discovery with
+`dataFrom.find` or access to customer-managed KMS keys. No secret is created
+by this installation.
+
+Troubleshoot an ExternalSecret after an application has defined one:
+
+```bash
+kubectl get externalsecrets,secretstores,clustersecretstores -A
+kubectl describe externalsecret -n <namespace> <name>
+kubectl logs deployment/external-secrets -n external-secrets
+kubectl describe pod -n external-secrets -l app.kubernetes.io/name=external-secrets
+```
+
+For `AccessDenied` errors, confirm the `external-secrets` Pod Identity
+association and IAM role in Terraform, and confirm the referenced secret is
+in the configured AWS account and region with a name beginning
+`aws-lab-eks/`. For installation or chart issues, check the Helm release and
+Kubernetes events:
+
+```bash
+helm status external-secrets -n external-secrets
+kubectl get events -n external-secrets --sort-by=.lastTimestamp
+```
+
+To remove ESO, first remove any application `ExternalSecret`,
+`SecretStore`, and `ClusterSecretStore` resources. Then uninstall the manual
+Helm release on the Bastion:
+
+```bash
+helm uninstall external-secrets -n external-secrets
+```
+
+Helm leaves the ESO CRDs behind on uninstall; do not delete them while
+External Secrets custom resources remain. The Pod Identity association is
+removed by the existing `terragrunt destroy` in the next section.
+
+### 4. Deploy the NGINX demo and Ingress (Bastion)
 
 Use the Kubernetes manifest files from your working checkout. The
 `nginx-alb.yaml` manifest used in the lab creates the Ingress named
@@ -135,7 +204,7 @@ kubectl set image deployment/nginx-alb-demo nginx=nginx:1.29
 kubectl rollout status deployment/nginx-alb-demo
 ```
 
-### 4. Remove the demo and destroy temporary infrastructure
+### 5. Remove the demo and destroy temporary infrastructure
 
 **On Bastion**, delete the Ingress **before destroying EKS**:
 
@@ -151,6 +220,8 @@ ALB can continue to incur charges and prevent clean VPC teardown.
 `helm uninstall aws-load-balancer-controller -n kube-system` is **optional**
 once the ALB is gone: the controller will disappear when EKS is destroyed.
 If you choose to uninstall it, do so **after** the ALB has been deleted.
+If ESO was installed, uninstall it with the command in section 3 before
+destroying the temporary EKS cluster.
 
 **On platform-tools VM**, from `infra/aws/terragrunt/eks-addons`:
 
@@ -165,7 +236,7 @@ terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' destroy
 ```
 
 The `eks-iam` module is deliberately persistent. **Do not use unfiltered
-`terragrunt run --all destroy`**: its three IAM resources have
+`terragrunt run --all destroy`**: its persistent IAM resources have
 `lifecycle.prevent_destroy = true`, so a full-root destroy fails.
 Leaving those IAM resources allows the next apply to reuse them.
 The permanent VPC in `infra/aws/terraform` is outside this Terragrunt root
@@ -182,6 +253,11 @@ are no remaining billable ALBs/EC2/EKS resources.
 - **EBS CSI add-on stuck**: inspect the EKS add-on status and the EBS CSI
   Pod Identity role trust; the same Pod Identity assumption issue occurred
   previously in this lab.
+- **ESO reports `AccessDenied`**: check the `external-secrets` Pod Identity
+  association, the persistent IAM role policy, and whether the secret is in
+  the role's AWS account and region.
+- **ESO pods do not start**: inspect `kubectl describe pod -n external-secrets`
+  and `kubectl get events -n external-secrets --sort-by=.lastTimestamp`.
 - **Helm cannot connect to cluster**: use Bastion, not the local Vagrant VM.
   The Kubernetes API endpoint is private-only.
 - **Destroy fails on IAM prevent_destroy**: use the filtered destroy command
