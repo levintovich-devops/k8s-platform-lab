@@ -12,3 +12,65 @@
 # Terraform state and backups
 *.tfstate
 *.tfstate.*
+
+# Local credentials and secret directories (at any depth)
+.aws/
+.kube/
+.ssh/
+.gnupg/
+secrets/
+credentials/
+private-keys/
+
+# Environment files
+.env
+.env.*
+*.env
+*.env.*
+
+# Private keys and certificate bundles
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+
+# Credentials, tokens and Kubernetes client configuration
+credentials
+credentials.*
+*credentials*.json
+*credentials*.yaml
+*credentials*.yml
+*credentials*.txt
+*secret*.env
+*secrets*.json
+*secrets*.yaml
+*secrets*.yml
+*token*.json
+*token*.txt
+*password*.txt
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+.netrc
+.npmrc
+.docker/config.json
+
+# Terraform local variable values and saved plans
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.plan
+tfplan
+crash.log
+crash.*.log
+
+# Local review and diagnostic output
+review.diff
+*.log
