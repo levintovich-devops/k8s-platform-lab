@@ -172,9 +172,12 @@ The AWS configuration and SSO token cache must remain outside Git.
 ## 8. AWS Infrastructure Lifecycle
 
 The Terraform configuration in `terraform/` exclusively owns the permanent
-VPC, subnets, route tables, and Internet Gateway. It exports their identifiers
-as outputs consumed by the temporary modules. Do not include it in
-temporary-infrastructure destroy operations.
+VPC resources including:
+
+- **Kubernetes Lab VPC** (`aws-lab`): `10.20.0.0/16` with public subnets in `eu-north-1a` and `eu-north-1b`, and private subnets for EKS and worker nodes. It exports their identifiers as outputs consumed by the temporary modules.
+- **Tools VPC** (`aws-lab-tools`): `10.30.0.0/16` with a public subnet in `eu-north-1a` for future tool deployments (e.g. Jenkins). It includes a dedicated Internet Gateway for public access.
+
+Do not include Terraform in temporary-infrastructure destroy operations.
 
 Terragrunt in `terragrunt/` manages temporary Bastion, NAT, and EKS resources
 in separate states. AWS region and shared S3 backend settings are centralized

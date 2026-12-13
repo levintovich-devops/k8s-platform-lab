@@ -58,3 +58,33 @@ variable "public_route_cidr" {
   type        = string
   default     = "0.0.0.0/0"
 }
+
+variable "tools_vpc_name" {
+  description = "Name tag for the tools VPC."
+  type        = string
+  default     = "aws-lab-tools"
+}
+
+variable "tools_vpc_cidr" {
+  description = "IPv4 CIDR block for the tools VPC."
+  type        = string
+  default     = "10.30.0.0/16"
+}
+
+variable "tools_public_subnet_cidr" {
+  description = "CIDR block for the public subnet in the tools VPC."
+  type        = string
+  default     = "10.30.1.0/24"
+}
+
+variable "tools_private_subnet_cidr" {
+  description = "CIDR block for the private subnet in the tools VPC."
+  type        = string
+  default     = "10.30.11.0/24"
+}
+
+variable "tools_availability_zone" {
+  description = "Availability Zone for the tools VPC subnets."
+  type        = string
+  default     = "eu-north-1a"
+}

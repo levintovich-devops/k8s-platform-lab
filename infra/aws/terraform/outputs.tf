@@ -92,3 +92,63 @@ output "private_route_table_b_id" {
   description = "Route table ID associated with the second private subnet."
   value       = aws_route_table_association.private_b.route_table_id
 }
+
+output "tools_vpc_name" {
+  description = "Name tag of the tools VPC."
+  value       = var.tools_vpc_name
+}
+
+output "tools_vpc_id" {
+  description = "ID of the tools VPC."
+  value       = aws_vpc.tools.id
+}
+
+output "tools_vpc_cidr" {
+  description = "IPv4 CIDR block of the tools VPC."
+  value       = aws_vpc.tools.cidr_block
+}
+
+output "tools_internet_gateway_id" {
+  description = "ID of the tools VPC Internet Gateway."
+  value       = aws_internet_gateway.tools.id
+}
+
+output "tools_public_subnet_id" {
+  description = "ID of the public subnet in the tools VPC."
+  value       = aws_subnet.tools_public.id
+}
+
+output "tools_public_subnet_cidr" {
+  description = "IPv4 CIDR block of the tools public subnet."
+  value       = aws_subnet.tools_public.cidr_block
+}
+
+output "tools_public_subnet_availability_zone" {
+  description = "Availability Zone of the tools public subnet."
+  value       = aws_subnet.tools_public.availability_zone
+}
+
+output "tools_private_subnet_id" {
+  description = "ID of the private subnet in the tools VPC."
+  value       = aws_subnet.tools_private.id
+}
+
+output "tools_private_subnet_cidr" {
+  description = "IPv4 CIDR block of the tools private subnet."
+  value       = aws_subnet.tools_private.cidr_block
+}
+
+output "tools_private_subnet_availability_zone" {
+  description = "Availability Zone of the tools private subnet."
+  value       = aws_subnet.tools_private.availability_zone
+}
+
+output "tools_public_route_table_id" {
+  description = "ID of the tools VPC public route table."
+  value       = aws_route_table.tools_public.id
+}
+
+output "tools_private_route_table_id" {
+  description = "ID of the tools VPC private route table."
+  value       = aws_route_table.tools_private.id
+}
