@@ -27,3 +27,5 @@ inputs = {
   vpc_state_bucket = local.shared_backend_config.bucket
   vpc_state_key    = local.shared_backend_config.key
 }
+
+skip = true
