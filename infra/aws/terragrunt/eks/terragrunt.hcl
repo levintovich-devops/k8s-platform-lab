@@ -26,7 +26,7 @@ remote_state {
 }
 
 dependencies {
-  paths = ["../nat"]
+  paths = []
 }
 
 inputs = {

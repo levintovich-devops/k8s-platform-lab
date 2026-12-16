@@ -28,7 +28,7 @@ remote_state {
 }
 
 dependencies {
-  paths = ["../nat", "../eks", "../eks-access"]
+  paths = ["../eks", "../eks-access"]
 }
 
 inputs = {
