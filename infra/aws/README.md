@@ -175,48 +175,17 @@ The Terraform configuration in `terraform/` exclusively owns the permanent
 VPC resources including:
 
 - **Kubernetes Lab VPC** (`aws-lab`): `10.20.0.0/16` with public subnets in `eu-north-1a` and `eu-north-1b`, and private subnets for EKS and worker nodes. It exports their identifiers as outputs consumed by the temporary modules.
-- **Tools VPC** (`aws-lab-tools`): `10.30.0.0/16` with a public subnet in `eu-north-1a` for future tool deployments (e.g. Jenkins). It includes a dedicated Internet Gateway for public access.
+- **Tools VPC** (`aws-lab-tools`): `10.30.0.0/16` with public and private subnets in `eu-north-1a` for future tool deployments (e.g. Jenkins). It includes a dedicated Internet Gateway and separate route tables; the private subnet has no default internet route.
 
 Do not include Terraform in temporary-infrastructure destroy operations.
 
 Terragrunt in `terragrunt/` manages temporary Bastion, NAT, and EKS resources
 in separate states. AWS region and shared S3 backend settings are centralized
-in `terraform/backend-config.json`. From `terraform/`, initialize the existing
-backend using that file and publish the VPC outputs after reviewing a plan
-with no managed-resource changes:
+in `terraform/backend-config.json`. See the [Terragrunt lifecycle guide](terragrunt/README.md) for deployment and teardown, and the [EKS add-ons guide](terragrunt/eks-addons/README.md) for Helm controllers.
 
-```bash
-terraform init -reconfigure -backend-config=backend-config.json
-terraform plan
-# Run only if the plan contains no resource actions:
-terraform apply
-terraform output
-```
+The main branch uses NAT Gateways for private worker egress. A separate [VPC endpoints experiment](https://github.com/levintovich-devops/k8s-platform-lab/tree/feature/eks-vpc-endpoints) validated worker registration without NAT after correcting security-group rules and restarting node initialization. Endpoint automation and clean NAT-free deployment remain unfinished.
 
-Do not apply if the plan proposes any resource action. Once the VPC outputs are present in the existing state, from `terragrunt/`
-review and apply the non-add-on infrastructure from the AWS administration
-environment. This includes the persistent add-on IAM unit:
-
-```bash
-terragrunt run --all --filter '!./eks-addons' plan
-terragrunt run --all --filter '!./eks-addons' apply
-```
-
-After EKS and both node groups are ready, operate `eks-addons` from the AWS
-administration environment. Install the AWS Load Balancer Controller manually
-with Helm from the Bastion. Before cluster destruction, delete the demo Ingress from Bastion and wait for
-the AWS ALB to disappear. Helm uninstall is optional after ALB cleanup.
-Destroy the `eks-addons` unit, then destroy the other temporary infrastructure.
-For the exact Helm chart version, installation command, NGINX/Ingress workflow,
-and troubleshooting, see [`terragrunt/eks-addons/README.md`](./terragrunt/eks-addons/README.md):
-
-```bash
-# From eks-addons/ in the AWS administration environment
-terragrunt destroy
-
-# From terragrunt/
-terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' destroy
-```
+Validated application capabilities include ALB ingress, Route 53 private DNS, EBS persistence and Secrets Manager integration through External Secrets Operator. See the [Shopping List deployment guide](../../kubernetes/shopping-list/README.md).
 
 EKS depends on NAT for apply/destroy ordering; Bastion remains independent.
 Before the first plan, follow the state-inspection and one-time Bastion
