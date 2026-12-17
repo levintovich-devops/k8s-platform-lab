@@ -45,10 +45,10 @@ It also configures the `Asia/Jerusalem` timezone and enables NTP synchronization
 
 ## 3. Create the Tools VM
 
-Open PowerShell and navigate to:
+From the repository root, open PowerShell and run:
 
 ```powershell
-cd D:\MyBusieness\Projects\GitHub\k8s-platform-lab\infra\aws\platform-tools
+cd infra/aws/platform-tools
 ```
 
 Create and provision the VM:
