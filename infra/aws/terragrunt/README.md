@@ -54,42 +54,34 @@ Each component has a separate S3 state:
 The VPC's output values must be published to its existing state before
 planning any temporary component. See the one-time setup below.
 
-The root apply keeps `eks-addons` as a separate phase after EKS and node-group
-creation. The temporary destroy excludes both `eks-addons` and `eks-iam`:
+The root apply includes `eks-addons` after EKS and node-group creation through declared dependencies. The temporary destroy excludes both `eks-addons` and `eks-iam`:
 destroy the add-ons unit first, then destroy the remaining temporary
 infrastructure. The permanent VPC Terraform directory is outside this
 Terragrunt root and is therefore excluded from every `run --all` command.
 
 ## Lifecycle
 
-Run from this directory after configuring AWS credentials and verifying the
-existing VPC. Apply the persistent IAM unit as part of the filtered root
-operation below; this operation excludes only `eks-addons` and runs from the
-AWS administration environment:
+Run from the platform-tools VM after configuring AWS credentials and provisioning the permanent VPC with Terraform.
 
 ```bash
-terragrunt run --all --filter '!./eks-addons' plan
-terragrunt run --all --filter '!./eks-addons' apply
+terragrunt run --all plan
+terragrunt run --all apply
 ```
 
-After EKS and both node groups are ready, run `terragrunt plan` and
-`terragrunt apply` from `eks-addons/` in the AWS administration environment.
-Install the AWS Load Balancer Controller manually with Helm from the Bastion
-as described in [`eks-addons/README.md`](./eks-addons/README.md). This guide
-also covers the NGINX demo, Ingress, ALB checks, and clean teardown. **Do not
-run unfiltered `terragrunt run --all destroy`**: persistent `eks-iam` has
-`prevent_destroy = true` on its IAM roles and policy. Before destroying the cluster, delete the application Ingress on Bastion and
-wait for the ALB to disappear in AWS Console. Helm uninstall is optional after
-ALB cleanup. Destroy the `eks-addons` Terraform unit; only then destroy the
-remaining temporary infrastructure:
+The dependency graph orders managed add-ons after the node groups. Persistent IAM is included in apply. Connect to Bastion using SSM and install Helm controllers using the [EKS add-ons guide](eks-addons/README.md). Deploy the [Shopping List application](../../../kubernetes/shopping-list/README.md) as needed.
+
+Before teardown, delete application Ingress resources and verify ALB cleanup. Delete application PVCs only if their data is no longer needed. Remove manually created Route 53 records/zones if no longer required. Then run from the platform-tools VM:
 
 ```bash
-# From eks-addons/ in the AWS administration environment
+cd eks-addons
 terragrunt destroy
-
-# From infra/aws/terragrunt/
+cd ..
 terragrunt run --all --filter '!./eks-addons' --filter '!./eks-iam' destroy
 ```
+
+Keep persistent IAM and permanent VPC resources. Verify temporary billable resources have been removed. Do not use unfiltered root destroy.
+
+The main branch uses NAT. The [VPC endpoints experiment](https://github.com/levintovich-devops/k8s-platform-lab/tree/feature/eks-vpc-endpoints) is separate and is not a fully automated deployment.
 
 ### Existing EKS state migration
 
@@ -116,8 +108,7 @@ The new node-group unit reads the EKS state outputs, and `eks-access` reads the
 EKS and Bastion outputs. Those upstream states must therefore contain their
 outputs before planning dependent units.
 
-The apply command includes the persistent IAM unit, while `eks-addons` is
-filtered into its private-network deployment phase. The destroy command
+The apply command includes the persistent IAM unit and managed add-ons. The destroy command
 excludes both persistent IAM and the separately destroyed add-ons. To operate
 Bastion by itself, run Terragrunt from `bastion/`.
 
