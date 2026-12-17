@@ -42,7 +42,7 @@ The box `ubuntu/jammy64` is pinned to version `20241002.0.0`. The Kubernetes pac
 
 ## VM resources and configuration
 
-Defaults are 2 vCPUs and 4096 MB RAM per VM (4 vCPUs and 8 GB RAM total). The host needs additional memory for Windows and VirtualBox. Increase resources if running other workloads.
+Defaults are 2 vCPUs per VM, 3072 MB RAM for the control plane and 2048 MB for the worker (5120 MB total). The host needs additional memory for Windows and VirtualBox. Increase resources if running other workloads.
 
 Set optional environment variables in PowerShell before running Vagrant:
 
@@ -51,9 +51,9 @@ Set optional environment variables in PowerShell before running Vagrant:
 | `CONTROL_PLANE_IP` | `192.168.56.10` | Control-plane host-only IPv4 address |
 | `WORKER_IP` | `192.168.56.11` | Worker host-only IPv4 address |
 | `CONTROL_PLANE_CPUS` | `2` | Control-plane vCPUs |
-| `CONTROL_PLANE_MEMORY_MB` | `4096` | Control-plane RAM in MB |
+| `CONTROL_PLANE_MEMORY_MB` | `3072` | Control-plane RAM in MB |
 | `WORKER_CPUS` | `2` | Worker vCPUs |
-| `WORKER_MEMORY_MB` | `4096` | Worker RAM in MB |
+| `WORKER_MEMORY_MB` | `2048` | Worker RAM in MB |
 | `CNI_PLUGIN` | `calico` | CNI installed by Ansible: `calico` or `cilium` |
 | `POD_CIDR` | `10.244.0.0/16` | Cluster Pod CIDR passed to kubeadm |
 
@@ -61,7 +61,7 @@ Confirm the chosen host-only addresses belong to a VirtualBox host-only network 
 
 ## Start and stop
 
-For a fresh Cilium lab, set `$env:CNI_PLUGIN = "cilium"` in PowerShell before running `vagrant up`. Choose the CNI at bootstrap. An existing cluster requires a separate migration procedure to switch CNIs.
+For a fresh lab, explicitly select Calico (`$env:CNI_PLUGIN = "calico"`) or Cilium (`$env:CNI_PLUGIN = "cilium"`) in PowerShell before running `vagrant up`. The Hubble and network-policy validation applies to the Cilium track. Choose the CNI at bootstrap. An existing cluster requires a separate migration procedure to switch CNIs.
 
 Run these commands from PowerShell in the repository directory:
 
@@ -124,4 +124,4 @@ For the verified Windows setup, map `hubble.lab` and `shopping.lab` to `192.168.
  
 ## Design trade-offs
 
-Vagrant and VirtualBox make the two Ubuntu nodes reproducible on a Windows workstation. Separate VMs let the lab exercise real traffic between nodes and inspect VXLAN on the host-only interface. This costs more RAM and disk space than a container-based cluster. The default lab allocates 8 GB of guest RAM across the two nodes. Halt the VMs when they are idle to free host resources and preserve the cluster disks.
+Vagrant and VirtualBox make the two Ubuntu nodes reproducible on a Windows workstation. Separate VMs let the lab exercise real traffic between nodes and inspect VXLAN on the host-only interface. This costs more RAM and disk space than a container-based cluster. The default lab allocates 5120 MB of guest RAM across the two nodes. Halt the VMs when they are idle to free host resources and preserve the cluster disks.
