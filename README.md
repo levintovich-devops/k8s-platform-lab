@@ -1,28 +1,44 @@
 # Kubernetes Platform Lab
 
-A hands-on Kubernetes project built around a Shopping List application. The local lab covers cluster provisioning, application access, and network troubleshooting. A separate AWS track will cover infrastructure provisioning and private EKS access.
+Hands-on platform engineering project covering reproducible local Kubernetes and AWS infrastructure using Terraform and Terragrunt.
 
-## Choose a track
+## Project tracks
 
-| Track | Status | What it covers |
+| Track | Status | Documentation |
 |---|---|---|
-| [Local Kubernetes](docs/local-kubernetes.md) | Available | Build a two-node cluster on Windows with Vagrant, VirtualBox, and Ansible. Choose Calico or Cilium. The Cilium walkthrough covers MetalLB, Ingress NGINX, Hubble, and NetworkPolicy. |
-| AWS EKS | Planned | Provision a VPC and bastion with Terraform, then use Terragrunt to deploy EKS with a private API endpoint and worker nodes in private subnets. This track will require an AWS account. VirtualBox will be optional. |
+| Local Kubernetes | Implemented | [Calico and Cilium lab](docs/local-kubernetes.md) |
+| AWS infrastructure | Implemented | [AWS setup and Terraform](infra/aws/README.md) |
+| Private Amazon EKS | Implemented | [Terragrunt deployment](infra/aws/terragrunt/README.md) |
+| EKS controllers and storage | Validated | [EKS add-ons and Helm](infra/aws/terragrunt/eks-addons/README.md) |
+| NAT-free EKS | Experimental | [VPC endpoints branch](https://github.com/levintovich-devops/k8s-platform-lab/tree/feature/eks-vpc-endpoints) |
 
-The local lab defaults to **2 vCPUs per VM** and **5,120 MB of guest RAM total**: 3,072 MB for the control plane and 2,048 MB for the worker. See the [local guide](docs/local-kubernetes.md#vm-resources-and-configuration) for setup instructions and resource overrides.
+## Local Kubernetes
 
-## What I verified
+- Two Ubuntu VMs provisioned using Vagrant, VirtualBox, Ansible, kubeadm and containerd.
+- Select Calico or Cilium at bootstrap.
+- Cilium lab: Hubble, NetworkPolicy, MetalLB and Ingress NGINX.
+- Validated application access, cross-node VXLAN traffic and diagnosis of HTTP 504 caused by a denied network policy.
 
-- **Application access from Windows.** A request to `shopping.lab/api/items` returned the shopping list through MetalLB and Ingress NGINX.
-- **HTTP 504 troubleshooting.** NGINX logged an upstream connection timeout. Hubble showed Cilium dropping the ingress controller's TCP SYN to the frontend with `Policy denied`. A targeted NetworkPolicy restored access on TCP port 80 while preserving default-deny ingress.
-- **Cross-node traffic.** Hubble identified the communicating pods. A packet capture on the node interface showed their ICMP requests and replies encapsulated in VXLAN over UDP port 8472.
+## AWS infrastructure
 
-## Design trade-offs
+- Terraform-managed Kubernetes and Tools VPCs, public/private subnets, route tables and Internet Gateways.
+- Terragrunt-managed NAT Gateways, SSM bastion, private EKS API, x86/ARM64 managed node groups and EKS add-ons.
+- Separate S3 remote states for permanent and temporary infrastructure.
+- IAM Identity Center authentication, EKS Pod Identity, AWS Load Balancer Controller and External Secrets Operator.
+- Validated ALB application access, Route 53 private DNS, encrypted EBS persistent storage and Secrets Manager integration.
 
-**Local lab.** Two Ubuntu VMs make it possible to inspect traffic between Kubernetes nodes from a Windows workstation. Vagrant makes the setup repeatable, at the cost of additional RAM and disk space.
+The separate VPC endpoints experiment validated worker registration without NAT after correcting endpoint security-group access and restarting node initialization. Automated endpoint provisioning and a clean end-to-end NAT-free deployment remain unfinished.
 
-**AWS lab.** The planned EKS environment uses a public bastion for administrative access and private worker subnets. A single managed worker and short test sessions keep the lab within a personal budget. This is enough to validate private access and deploy the application. Workload failover requires a separate multi-worker test.
+## Application and validation
 
-## AWS EKS validation
+The [Shopping List application](apps/shopping-list/) uses NGINX, Go and PostgreSQL.
 
-- [Verified AWS EKS application and EBS persistence runbook](docs/aws-eks-validation.md) — repeatable commands for Service routing, Nginx reverse proxy, PostgreSQL SQL checks, EBS CSI storage, Pod recreation, recovery, and cleanup. Verified on 2026-11-26. External Ingress was not tested.
+- [Application deployment and API testing](kubernetes/shopping-list/README.md)
+- [EKS storage and application validation](docs/aws-eks-validation.md)
+- [Multi-architecture workload POC](kubernetes/multiarch-poc/README.md)
+- [EKS node creation troubleshooting](docs/troubleshooting/eks-node-creation-failure.md)
+- [VirtualBox troubleshooting](docs/troubleshooting/virtualbox.md)
+
+## Infrastructure lifecycle
+
+The AWS lab separates persistent networking and IAM from temporary compute and cluster resources to reduce idle cloud costs. See the [deployment and cleanup instructions](infra/aws/terragrunt/README.md) before provisioning.
