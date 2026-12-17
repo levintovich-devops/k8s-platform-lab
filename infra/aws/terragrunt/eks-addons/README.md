@@ -8,7 +8,7 @@ associations; both controllers are installed manually with Helm from the
 Bastion.
 
 The IAM roles and policies are owned separately by
-`infra/aws/terragrunt/eks-iam`. The non-add-on root apply includes that unit,
+`infra/aws/terragrunt/eks-iam`. The root apply includes that unit,
 and this unit consumes its outputs through a Terragrunt dependency. The IAM
 state is persistent and must be excluded from temporary destroy commands.
 The controller Helm release is no longer managed by Terraform. A `removed`
@@ -63,17 +63,10 @@ From `/workspace/k8s-platform-lab/infra/aws/terragrunt`:
 
 ```bash
 aws sso login --profile devops-admin --use-device-code --no-browser
-terragrunt run --all --filter '!./eks-addons' apply
+terragrunt run --all apply
 ```
 
-This includes `eks-iam`, whose IAM roles and policies intentionally persist across
-cluster recreations. Wait until the EKS cluster and both node groups are ready.
-Then apply the AWS-managed add-ons and Pod Identity associations:
-
-```bash
-cd eks-addons
-terragrunt apply
-```
+This includes persistent IAM, managed node groups, managed add-ons and Pod Identity associations.
 
 The add-ons are `eks-pod-identity-agent` and `aws-ebs-csi-driver`.
 Terraform also configures Pod Identity associations for
@@ -179,7 +172,7 @@ removed by the existing `terragrunt destroy` in the next section.
 
 ### 4. Deploy the NGINX demo and Ingress (Bastion)
 
-Use the Kubernetes manifest files from your working checkout. The
+Clone or update the repository on Bastion and change to its `kubernetes/multiarch-poc` directory. Use the [NGINX manifest](../../../../kubernetes/multiarch-poc/nginx-alb.yaml) from your working checkout. The
 `nginx-alb.yaml` manifest used in the lab creates the Ingress named
 `nginx-alb`; apply the NGINX Deployment and Service manifests first if
 they are stored separately. Do not create the Ingress before its backend
